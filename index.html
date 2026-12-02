@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Inköpslista" />
+  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <title>Inköpslista & Matplanering</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            ios: {
+              bg: '#F2F2F7',
+              bgDark: '#000000',
+              card: '#FFFFFF',
+              cardDark: '#1C1C1E',
+              elevatedDark: '#2C2C2E',
+              sep: '#E5E5EA',
+              sepDark: '#38383A',
+              blue: '#007AFF',
+              green: '#34C759',
+              orange: '#FF9500',
+              red: '#FF3B30',
+              gray: '#8E8E93'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+      --sal: env(safe-area-inset-left, 0px);
+      --sar: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Prevent iOS Safari auto-zoom on input focus */
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+
+    /* Safe Area Utility Classes */
+    .pt-safe {
+      padding-top: max(12px, var(--sat));
+    }
+    .pb-safe-tab {
+      padding-bottom: calc(68px + var(--sab));
+    }
+    .pb-safe-bar {
+      padding-bottom: max(8px, var(--sab));
+    }
+    .pb-safe-sheet {
+      padding-bottom: max(20px, var(--sab));
+    }
+
+    /* iOS Frosted Glass Effect */
+    .ios-blur {
+      background-color: rgba(242, 242, 247, 0.85);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+    .dark .ios-blur {
+      background-color: rgba(28, 28, 30, 0.85);
+    }
+
+    .ios-tab-blur {
+      background-color: rgba(255, 255, 255, 0.9);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+    .dark .ios-tab-blur {
+      background-color: rgba(28, 28, 30, 0.92);
+    }
+
+    /* Hide scrollbars cleanly */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Smooth Bottom Sheet Animation */
+    .sheet-backdrop {
+      transition: opacity 0.25s ease;
+    }
+    .sheet-panel {
+      transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+    .sheet-closed .sheet-backdrop {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .sheet-closed .sheet-panel {
+      transform: translateY(100%);
+    }
+
+    /* Checkbox Spring Animation */
+    @keyframes popCheck {
+      0% { transform: scale(0.8); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    .animate-pop {
+      animation: popCheck 0.22s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-ios-bg dark:bg-ios-bgDark text-black dark:text-white min-h-screen select-none">
+
+  <!-- iOS Top Toast Banner -->
+  <div id="toast-banner" class="fixed left-4 right-4 z-50 transition-all duration-300 transform -translate-y-32 opacity-0 pointer-events-none" style="top: max(12px, var(--sat));">
+    <div class="max-w-md mx-auto bg-white/95 dark:bg-ios-elevatedDark/95 backdrop-blur-md shadow-lg border border-ios-sep dark:border-ios-sepDark rounded-2xl px-4 py-3 flex items-center gap-3">
+      <div id="toast-icon" class="w-7 h-7 rounded-full bg-ios-green/15 text-ios-green flex items-center justify-center shrink-0">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <p id="toast-text" class="text-[14px] font-medium text-black dark:text-white flex-1 leading-snug"></p>
+    </div>
+  </div>
+
+  <!-- Sticky iOS Navigation Header -->
+  <header class="sticky top-0 z-30 ios-blur border-b border-ios-sep/70 dark:border-ios-sepDark/70 pt-safe">
+    <div class="max-w-lg mx-auto px-4 pb-2.5">
+      <!-- Top Action Row -->
+      <div class="flex items-center justify-between min-h-[44px]">
+        <div class="flex items-center gap-2">
+          <span id="header-badge" class="text-[13px] font-semibold text-ios-blue bg-ios-blue/10 px-2.5 py-1 rounded-full">
+            0 kvar
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1">
+          <!-- Dark Mode Toggle -->
+          <button onclick="toggleDarkMode()" aria-label="Växla mörkt läge"
+            class="w-[44px] h-[44px] flex items-center justify-center rounded-full text-ios-blue active:bg-black/5 dark:active:bg-white/10 transition">
+            <svg id="icon-sun" class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="5"/><path stroke-linecap="round" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+            </svg>
+            <svg id="icon-moon" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+            </svg>
+          </button>
+
+          <!-- More Menu (...) -->
+          <button onclick="openActionSheet()" aria-label="Fler alternativ"
+            class="w-[44px] h-[44px] flex items-center justify-center rounded-full text-ios-blue active:bg-black/5 dark:active:bg-white/10 transition">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/><circle cx="5" cy="12" r="1.5" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Large iOS Title -->
+      <div class="flex items-end justify-between mt-0.5">
+        <h1 id="page-title" class="text-[32px] font-bold tracking-tight leading-tight">Inköpslista</h1>
+        <button id="clear-checked-top" onclick="confirmClearChecked()"
+          class="hidden text-[14px] font-semibold text-ios-red py-1.5 px-2.5 rounded-lg active:bg-ios-red/10 transition">
+          Rensa klara
+        </button>
+      </div>
+
+      <!-- Search Bar (iOS style) -->
+      <div class="relative mt-2.5">
+        <svg class="w-4 h-4 text-ios-gray absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input id="search-input" type="search" placeholder="Sök vara, kategori eller maträtt..."
+          oninput="handleSearch(this.value)"
+          class="w-full h-[38px] pl-9 pr-8 rounded-xl bg-black/[0.06] dark:bg-white/[0.12] text-black dark:text-white placeholder-ios-gray focus:outline-none focus:ring-2 focus:ring-ios-blue/40 transition" />
+        <button id="search-clear" onclick="clearSearch()"
+          class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-[34px] h-[34px] items-center justify-center text-ios-gray">
+          <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/></svg>
+        </button>
+      </div>
+
+      <!-- Segmented Control (Shopping Tab Only) -->
+      <div id="shopping-filters" class="mt-2.5 space-y-2">
+        <div class="grid grid-cols-3 p-0.5 rounded-lg bg-black/[0.06] dark:bg-white/[0.12]">
+          <button onclick="setFilter('all')" id="filter-all"
+            class="py-1.5 text-[13px] font-semibold rounded-md bg-white dark:bg-ios-elevatedDark text-black dark:text-white shadow-xs transition">
+            Alla
+          </button>
+          <button onclick="setFilter('remaining')" id="filter-remaining"
+            class="py-1.5 text-[13px] font-medium rounded-md text-ios-gray transition">
+            Kvar att handla
+          </button>
+          <button onclick="setFilter('checked')" id="filter-checked"
+            class="py-1.5 text-[13px] font-medium rounded-md text-ios-gray transition">
+            Avbockade
+          </button>
+        </div>
+
+        <!-- Horizontal Category Pills -->
+        <div id="category-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Scrollable Content -->
+  <main class="max-w-lg mx-auto px-4 pt-3 pb-safe-tab">
+    <!-- TAB 1: SHOPPING LIST -->
+    <div id="view-shopping" class="space-y-5"></div>
+
+    <!-- TAB 2: MEALS & RECIPES -->
+    <div id="view-meals" class="hidden space-y-6"></div>
+  </main>
+
+  <!-- Fixed Bottom iOS Tab Bar -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 ios-tab-blur border-t border-ios-sep/80 dark:border-ios-sepDark/80 pb-safe-bar">
+    <div class="max-w-lg mx-auto grid grid-cols-3 items-center pt-1.5 px-2">
+      <!-- Tab 1: Inköpslista -->
+      <button onclick="switchTab('shopping')" id="nav-shopping"
+        class="flex flex-col items-center justify-center min-h-[48px] text-ios-blue transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+        </svg>
+        <span class="text-[10px] font-semibold mt-0.5">Inköpslista</span>
+      </button>
+
+      <!-- Center Quick Add (+) Button -->
+      <div class="flex justify-center">
+        <button onclick="openAddSheet()" aria-label="Lägg till"
+          class="w-[52px] h-[44px] rounded-2xl bg-ios-blue text-white shadow-md shadow-ios-blue/30 flex items-center justify-center active:scale-95 transition">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Tab 2: Maträtter -->
+      <button onclick="switchTab('meals')" id="nav-meals"
+        class="flex flex-col items-center justify-center min-h-[48px] text-ios-gray transition">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+        <span class="text-[10px] font-semibold mt-0.5">Maträtter</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== BOTTOM SHEET 1: ADD ITEM OR MEAL ==================== -->
+  <div id="add-sheet" class="fixed inset-0 z-40 sheet-closed pointer-events-none">
+    <div onclick="closeAddSheet()" class="sheet-backdrop fixed inset-0 bg-black/40 pointer-events-auto"></div>
+    <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-ios-bg dark:bg-ios-cardDark rounded-t-[24px] shadow-2xl pb-safe-sheet pointer-events-auto">
+      <!-- Drag Handle -->
+      <div class="w-10 h-1.5 bg-ios-gray/40 rounded-full mx-auto mt-2.5 mb-2"></div>
+
+      <div class="px-4 pb-3 flex items-center justify-between border-b border-ios-sep dark:border-ios-sepDark">
+        <button onclick="closeAddSheet()" class="text-[16px] text-ios-blue py-2 px-1 min-h-[44px]">Avbryt</button>
+        <span class="text-[17px] font-semibold">Lägg till</span>
+        <div class="w-14"></div>
+      </div>
+
+      <!-- Mode Switcher inside Sheet -->
+      <div class="px-4 pt-3">
+        <div class="grid grid-cols-2 p-0.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.12]">
+          <button type="button" onclick="setAddMode('item')" id="mode-btn-item"
+            class="py-2 text-[14px] font-semibold rounded-[10px] bg-white dark:bg-ios-elevatedDark text-black dark:text-white shadow-xs transition">
+            Ny vara
+          </button>
+          <button type="button" onclick="setAddMode('meal')" id="mode-btn-meal"
+            class="py-2 text-[14px] font-medium rounded-[10px] text-ios-gray transition">
+            Ny maträtt
+          </button>
+        </div>
+      </div>
+
+      <!-- Form A: Add Shopping Item -->
+      <form id="form-add-item" onsubmit="submitNewItem(event)" class="p-4 space-y-4">
+        <div class="bg-white dark:bg-ios-elevatedDark rounded-2xl overflow-hidden divide-y divide-ios-sep dark:divide-ios-sepDark">
+          <div class="px-4 py-1">
+            <input id="input-item-name" type="text" placeholder="Varans namn (t.ex. Mjölk 2 st)" required
+              class="w-full h-[46px] bg-transparent text-black dark:text-white placeholder-ios-gray focus:outline-none" />
+          </div>
+          <div class="px-4 py-1 flex items-center justify-between">
+            <label for="select-item-cat" class="text-[16px] text-ios-gray shrink-0 mr-3">Kategori</label>
+            <select id="select-item-cat"
+              class="h-[46px] bg-transparent text-right text-ios-blue font-medium focus:outline-none max-w-[65%] truncate">
+            </select>
+          </div>
+          <div id="custom-cat-wrapper" class="hidden px-4 py-1">
+            <input id="input-custom-cat" type="text" placeholder="Skriv namn på ny kategori..."
+              class="w-full h-[46px] bg-transparent text-black dark:text-white placeholder-ios-gray focus:outline-none" />
+          </div>
+        </div>
+
+        <button type="submit"
+          class="w-full h-[50px] rounded-2xl bg-ios-blue text-white font-semibold text-[17px] active:opacity-85 transition shadow-sm">
+          Lägg till i inköpslistan
+        </button>
+      </form>
+
+      <!-- Form B: Add Meal -->
+      <form id="form-add-meal" onsubmit="submitNewMeal(event)" class="hidden p-4 space-y-4">
+        <div class="bg-white dark:bg-ios-elevatedDark rounded-2xl overflow-hidden divide-y divide-ios-sep dark:divide-ios-sepDark">
+          <div class="px-4 py-1">
+            <input id="input-meal-name" type="text" placeholder="Maträttens namn (t.ex. Tacos)" required
+              class="w-full h-[46px] bg-transparent text-black dark:text-white placeholder-ios-gray focus:outline-none" />
+          </div>
+          <div class="px-4 py-1 flex items-center justify-between">
+            <label for="select-meal-group" class="text-[16px] text-ios-gray shrink-0 mr-3">Lista</label>
+            <select id="select-meal-group"
+              class="h-[46px] bg-transparent text-right text-ios-blue font-medium focus:outline-none">
+              <option value="planned">Veckans maträtter</option>
+              <option value="ideas">Fler rätter / Idébank</option>
+            </select>
+          </div>
+          <div class="px-4 py-2">
+            <textarea id="input-meal-ingredients" rows="3" placeholder="Ingredienser (en per rad eller kommatecken, valfritt)..."
+              class="w-full bg-transparent text-black dark:text-white placeholder-ios-gray focus:outline-none resize-none"></textarea>
+          </div>
+        </div>
+
+        <button type="submit"
+          class="w-full h-[50px] rounded-2xl bg-ios-green text-white font-semibold text-[17px] active:opacity-85 transition shadow-sm">
+          Spara maträtt
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM SHEET 2: MEAL DETAILS & INGREDIENTS ==================== -->
+  <div id="meal-sheet" class="fixed inset-0 z-40 sheet-closed pointer-events-none">
+    <div onclick="closeMealSheet()" class="sheet-backdrop fixed inset-0 bg-black/40 pointer-events-auto"></div>
+    <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-lg mx-auto bg-ios-bg dark:bg-ios-cardDark rounded-t-[24px] shadow-2xl pb-safe-sheet max-h-[88vh] flex flex-col pointer-events-auto">
+      <div class="w-10 h-1.5 bg-ios-gray/40 rounded-full mx-auto mt-2.5 mb-2 shrink-0"></div>
+
+      <div class="px-4 pb-3 flex items-center justify-between border-b border-ios-sep dark:border-ios-sepDark shrink-0">
+        <button onclick="closeMealSheet()" class="text-[16px] text-ios-blue py-2 min-h-[44px]">Stäng</button>
+        <span class="text-[17px] font-semibold">Ingredienslista</span>
+        <button onclick="deleteCurrentMeal()" class="text-[16px] text-ios-red py-2 min-h-[44px]">Ta bort</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 flex-1">
+        <!-- Meal Title & Group Toggle -->
+        <div class="bg-white dark:bg-ios-elevatedDark rounded-2xl p-4 space-y-3">
+          <h2 id="detail-meal-title" class="text-[22px] font-bold leading-snug"></h2>
+          <div class="flex items-center justify-between pt-2 border-t border-ios-sep dark:border-ios-sepDark">
+            <span class="text-[14px] text-ios-gray">Placering</span>
+            <button id="detail-meal-move-btn" onclick="toggleMealGroup()"
+              class="text-[14px] font-semibold text-ios-blue py-1.5 px-3 rounded-lg bg-ios-blue/10 active:opacity-75">
+            </button>
+          </div>
+        </div>
+
+        <!-- Ingredients List -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-1.5">
+            <span class="text-[13px] font-semibold uppercase tracking-wider text-ios-gray">Ingredienser</span>
+            <span id="detail-ing-count" class="text-[13px] text-ios-gray"></span>
+          </div>
+
+          <div id="detail-ingredients-list"
+            class="bg-white dark:bg-ios-elevatedDark rounded-2xl overflow-hidden divide-y divide-ios-sep dark:divide-ios-sepDark">
+          </div>
+
+          <!-- Add Ingredient Inline Form -->
+          <form onsubmit="addIngredientToCurrentMeal(event)" class="mt-2.5 flex gap-2">
+            <input id="new-ing-input" type="text" placeholder="Lägg till ingrediens (t.ex. Kokosmjölk)..."
+              class="flex-1 h-[46px] px-3.5 rounded-xl bg-white dark:bg-ios-elevatedDark border border-ios-sep dark:border-ios-sepDark text-black dark:text-white placeholder-ios-gray focus:outline-none focus:border-ios-blue" />
+            <button type="submit"
+              class="px-4 h-[46px] rounded-xl bg-ios-blue text-white font-semibold text-[15px] active:opacity-80 shrink-0">
+              Lägg till
+            </button>
+          </form>
+        </div>
+
+        <!-- Send All Ingredients to Shopping List -->
+        <button id="send-all-ing-btn" onclick="sendMealIngredientsToShopping()"
+          class="w-full min-h-[50px] px-4 rounded-2xl bg-ios-green text-white font-semibold text-[16px] shadow-sm active:opacity-85 transition flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+          </svg>
+          <span>Lägg alla ingredienser i inköpslistan</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BOTTOM SHEET 3: iOS ACTION MENU (...) ==================== -->
+  <div id="action-sheet" class="fixed inset-0 z-40 sheet-closed pointer-events-none">
+    <div onclick="closeActionSheet()" class="sheet-backdrop fixed inset-0 bg-black/40 pointer-events-auto"></div>
+    <div class="sheet-panel fixed bottom-0 left-0 right-0 max-w-lg mx-auto px-3 pb-safe-sheet space-y-2 pointer-events-auto">
+      <div class="bg-white/95 dark:bg-ios-elevatedDark/95 backdrop-blur-xl rounded-2xl overflow-hidden divide-y divide-ios-sep dark:divide-ios-sepDark text-center">
+        <div class="py-3 px-4">
+          <p class="text-[13px] font-semibold text-ios-gray">Alternativ för inköpslista</p>
+        </div>
+        <button onclick="uncheckAllItems(); closeActionSheet();"
+          class="w-full py-3.5 text-[17px] text-ios-blue font-normal active:bg-black/5 dark:active:bg-white/10">
+          Avmarkera alla varor
+        </button>
+        <button onclick="confirmClearChecked(); closeActionSheet();"
+          class="w-full py-3.5 text-[17px] text-ios-red font-normal active:bg-black/5 dark:active:bg-white/10">
+          Ta bort avbockade varor
+        </button>
+        <button onclick="confirmResetOriginal(); closeActionSheet();"
+          class="w-full py-3.5 text-[17px] text-ios-red font-semibold active:bg-black/5 dark:active:bg-white/10">
+          Återställ originallista från dokumentet
+        </button>
+      </div>
+
+      <button onclick="closeActionSheet()"
+        class="w-full py-3.5 rounded-2xl bg-white dark:bg-ios-elevatedDark text-[17px] font-semibold text-ios-blue shadow-sm active:opacity-80">
+        Avbryt
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== iOS CONFIRMATION ALERT DIALOG ==================== -->
+  <div id="confirm-dialog" class="fixed inset-0 z-50 hidden items-center justify-center p-6 bg-black/45 backdrop-blur-xs">
+    <div class="w-full max-w-[280px] bg-white/95 dark:bg-ios-elevatedDark/95 backdrop-blur-xl rounded-2xl overflow-hidden shadow-2xl text-center">
+      <div class="p-4">
+        <h3 id="confirm-title" class="text-[17px] font-semibold text-black dark:text-white"></h3>
+        <p id="confirm-msg" class="text-[13px] text-black/80 dark:text-white/80 mt-1 leading-snug"></p>
+      </div>
+      <div class="grid grid-cols-2 border-t border-ios-sep dark:border-ios-sepDark divide-x divide-ios-sep dark:divide-ios-sepDark">
+        <button onclick="closeConfirmDialog()" class="py-3 text-[17px] text-ios-blue font-normal active:bg-black/5">
+          Avbryt
+        </button>
+        <button id="confirm-yes-btn" class="py-3 text-[17px] text-ios-red font-semibold active:bg-black/5">
+          Bekräfta
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. INITIAL DATA EXACTLY FROM USER DOCUMENT (Inköpslista.docx)
+    // =========================================================================
+    const STORAGE_KEY = 'iphone_inkopslista_v1';
+    const THEME_KEY = 'iphone_inkopslista_theme';
+
+    const DEFAULT_CATEGORIES = [
+      'Hälsa/Skönhet',
+      'Bröd',
+      'Kött/Chark',
+      'Frukt och grönt',
+      'Mejeri',
+      'Torrvaror',
+      'Fryst',
+      'Övrigt'
+    ];
+
+    const DEFAULT_ITEMS_BY_CATEGORY = {
+      'Hälsa/Skönhet': [
+        'Tandkräm',
+        'Schampo',
+        'Soppåsar'
+      ],
+      'Bröd': [
+        'Knäckebröd',
+        'Kanelknäckebröd',
+        'Digestivekex 4 pkt',
+        'Majskakor',
+        'Bröd/Rostbröd',
+        'Hamburgerbröd',
+        'Korvbröd'
+      ],
+      'Kött/Chark': [
+        'Köttfärs ca 4 kg',
+        'Salsiccafärs x 2',
+        'Kyckling 3 kg',
+        'Fläskfilé 500g',
+        'Bacon tärnad 2 pkt',
+        'Kebabsås 3 st',
+        'Grillkorv 2 pkt (Barn)',
+        'Falukorv 1 st',
+        'Skinka (Skivspill)',
+        'Prinskorv 1 pkt',
+        'Köttbullar 1 påse',
+        'Ost 1st',
+        'Parmesan x 1',
+        'Mozzarella 4 st'
+      ],
+      'Frukt och grönt': [
+        'Lök 1kg',
+        'Vitlök 1 st',
+        'Potatis 4 st + pressad',
+        'Delikatesspotatis',
+        'Morötter 2 kg',
+        'Paprika 3 st',
+        'Champinjoner 250 g',
+        'Äpple 3 kg',
+        'Ingefära 300g',
+        'Citron 2 st',
+        'Tomat',
+        'Frukt'
+      ],
+      'Mejeri': [
+        'Mjölk 5 st',
+        'Yoghurt 5 st',
+        'Kvarg 6 st',
+        'Matlagningsgrädde 2 stor 1 liten',
+        'Crème fraiche paprika/chili 1 st',
+        'Crème fraiche naturell 2 små',
+        'Vispgrädde 2 stor och 1 liten',
+        'Steksmör',
+        'Ägg',
+        'Smörgåsmargarin',
+        'Jäst'
+      ],
+      'Torrvaror': [
+        'Havredryck 2 st',
+        'Flingor (Cornflakes, havrekuddar mm.)',
+        'Havregryn 1 pkt',
+        'Fiberhavregryn 1 pkt',
+        'Ströbröd',
+        'Strösocker',
+        'Vetemjöl',
+        'Nutella 1 st',
+        'Honung',
+        'Äppelmos',
+        'Sylt (lingon, jordgubb)',
+        'Tvättmedel 1 st',
+        'Sköljmedel',
+        'Toalettpapper 1 st',
+        'Hushållspapper 1 st',
+        'Diskmedel',
+        'Rengöringsspray',
+        'Rengöringsservetter',
+        'Passerade tomater 1 st',
+        'Krossade tomater 3 st',
+        'Tortilla bröd Large 1 st, medium 2x12',
+        'Fajitakrydda 1 pkt',
+        'Tacokrydda',
+        'Japansk soja',
+        'Santa Maria asian spices chicken thai wok',
+        'Salt',
+        'Kryddor (Chili, cayenne, svartpeppar, muskot mm.)',
+        'Buljongtärningar (höns, grönsak, kött)',
+        'BBQ-sås',
+        'Majs 3 burkar',
+        'Tomatpuré 1 st',
+        'Idealmakaroner 1 pkt',
+        'Tonfisk 8 burkar',
+        'Spaghetti 5 kg',
+        'Pasta',
+        'Äggnudlar 1 pkt',
+        'Pasta Mezze Maniche',
+        'Ris',
+        'Pulvermos',
+        'Russin 1 pkt',
+        'Gräddsås 2 pkt',
+        'Pesto 2 burkar',
+        'Ketchup 1 st',
+        'Chilisås',
+        'Majonnäs 1 st',
+        'Rostad lök',
+        'Jordnötter'
+      ],
+      'Fryst': [
+        'Mango',
+        'Glass',
+        'Pitabröd 1 st',
+        'Hamburgare',
+        'Schnitzel',
+        'Pyttipanna',
+        'Billys',
+        'Fryst kyckling 3 kg',
+        'Lax 1 kg',
+        'Frysta grönsaker (broccoli 6 st, sommargrönsaker)',
+        'Wokgrönsaker 500g',
+        'Kycklingkebab 3 st',
+        'Pommes',
+        'Basilika',
+        'Vitlöksbröd'
+      ],
+      'Övrigt': [
+        'Kaffe 1 paket',
+        'Chips 3 påsar',
+        'Ostbågar 1påse',
+        'Godis',
+        'Saft 2 flaskor'
+      ]
+    };
+
+    const DEFAULT_MEALS = [
+      // Grupp 1: Planerade / Veckans maträtter (ovanför strecket i dokumentet)
+      {
+        id: 'm1',
+        name: 'Pasta ost- och skinksås',
+        group: 'planned',
+        ingredients: ['Skinkspill', 'Mjölk', 'Mjöl', 'Pasta', 'Ost']
+      },
+      {
+        id: 'm2',
+        name: 'Köttfärssås',
+        group: 'planned',
+        ingredients: ['Köttfärs', 'Lök', 'Krossade tomater', 'Grädde', 'Pasta']
+      },
+      { id: 'm3', name: 'Fläskfilégryta', group: 'planned', ingredients: [] },
+      { id: 'm4', name: 'Tortillarullar', group: 'planned', ingredients: [] },
+      { id: 'm5', name: 'Halloumi stroganoff', group: 'planned', ingredients: [] },
+      { id: 'm6', name: 'Gulaschsoppa', group: 'planned', ingredients: [] },
+      { id: 'm7', name: 'Pasta carbonara', group: 'planned', ingredients: [] },
+      { id: 'm8', name: 'Faster Gretas', group: 'planned', ingredients: [] },
+      { id: 'm9', name: 'Salsiccapasta', group: 'planned', ingredients: [] },
+      { id: 'm10', name: 'Kyckling och nudelwok', group: 'planned', ingredients: [] },
+
+      // Grupp 2: Fler rätter / Idébank (under strecket i dokumentet)
+      { id: 'm11', name: 'Kyckling franska örter', group: 'ideas', ingredients: [] },
+      { id: 'm12', name: 'Kycklinglasagne', group: 'ideas', ingredients: [] },
+      { id: 'm13', name: 'Spenatlasagne', group: 'ideas', ingredients: [] },
+      { id: 'm14', name: 'Köttfärslimpa', group: 'ideas', ingredients: [] },
+      { id: 'm15', name: 'Lasagne', group: 'ideas', ingredients: [] },
+      { id: 'm16', name: 'Raggmunk', group: 'ideas', ingredients: [] },
+      { id: 'm17', name: 'Marry me chicken', group: 'ideas', ingredients: [] },
+      {
+        id: 'm18',
+        name: 'Linsgryta med kokosmjölk',
+        group: 'ideas',
+        ingredients: ['Röda linser', 'Curry']
+      },
+      { id: 'm19', name: 'Makaronipudding', group: 'ideas', ingredients: [] },
+      { id: 'm20', name: 'Korv stroganoff', group: 'ideas', ingredients: [] }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & PERSISTENCE
+    // =========================================================================
+    let state = {
+      categories: [],
+      items: [],
+      meals: [],
+      activeTab: 'shopping',
+      filterStatus: 'all', // 'all' | 'remaining' | 'checked'
+      selectedCategory: 'ALL',
+      searchQuery: '',
+      selectedMealId: null
+    };
+
+    function buildDefaultState() {
+      const items = [];
+      let counter = 1;
+      for (const cat of DEFAULT_CATEGORIES) {
+        for (const name of DEFAULT_ITEMS_BY_CATEGORY[cat]) {
+          items.push({
+            id: 'item_' + counter++,
+            name,
+            category: cat,
+            checked: false
+          });
+        }
+      }
+      return {
+        categories: [...DEFAULT_CATEGORIES],
+        items,
+        meals: JSON.parse(JSON.stringify(DEFAULT_MEALS))
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.items) && Array.isArray(parsed.meals)) {
+            state.categories = parsed.categories || [...DEFAULT_CATEGORIES];
+            state.items = parsed.items;
+            state.meals = parsed.meals;
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Kunde inte läsa localStorage:', e);
+      }
+      const def = buildDefaultState();
+      state.categories = def.categories;
+      state.items = def.items;
+      state.meals = def.meals;
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          categories: state.categories,
+          items: state.items,
+          meals: state.meals
+        }));
+      } catch (e) {
+        console.warn('Kunde inte spara i localStorage:', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. THEME (DARK / LIGHT MODE)
+    // =========================================================================
+    function initTheme() {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    function toggleDarkMode() {
+      const isDark = document.documentElement.classList.toggle('dark');
+      localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+    }
+
+    // =========================================================================
+    // 4. TOAST & DIALOG HELPERS
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(message) {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-text').textContent = message;
+      banner.classList.remove('-translate-y-32', 'opacity-0');
+      banner.classList.add('translate-y-0', 'opacity-100');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('-translate-y-32', 'opacity-0');
+        banner.classList.remove('translate-y-0', 'opacity-100');
+      }, 2400);
+    }
+
+    function openConfirmDialog(title, msg, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      const yesBtn = document.getElementById('confirm-yes-btn');
+      yesBtn.onclick = () => {
+        closeConfirmDialog();
+        onConfirm();
+      };
+      const dialog = document.getElementById('confirm-dialog');
+      dialog.classList.remove('hidden');
+      dialog.classList.add('flex');
+    }
+
+    function closeConfirmDialog() {
+      const dialog = document.getElementById('confirm-dialog');
+      dialog.classList.add('hidden');
+      dialog.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION, SEARCH & FILTERS
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isShopping = tab === 'shopping';
+
+      document.getElementById('view-shopping').classList.toggle('hidden', !isShopping);
+      document.getElementById('view-meals').classList.toggle('hidden', isShopping);
+      document.getElementById('shopping-filters').classList.toggle('hidden', !isShopping);
+
+      document.getElementById('page-title').textContent = isShopping ? 'Inköpslista' : 'Maträtter';
+      document.getElementById('search-input').placeholder = isShopping
+        ? 'Sök vara eller kategori...'
+        : 'Sök maträtt eller ingrediens...';
+
+      const navShop = document.getElementById('nav-shopping');
+      const navMeals = document.getElementById('nav-meals');
+      navShop.className = `flex flex-col items-center justify-center min-h-[48px] transition ${isShopping ? 'text-ios-blue' : 'text-ios-gray'}`;
+      navMeals.className = `flex flex-col items-center justify-center min-h-[48px] transition ${!isShopping ? 'text-ios-blue' : 'text-ios-gray'}`;
+
+      renderAll();
+    }
+
+    function handleSearch(val) {
+      state.searchQuery = val.trim().toLowerCase();
+      const clearBtn = document.getElementById('search-clear');
+      if (state.searchQuery.length > 0) {
+        clearBtn.classList.remove('hidden');
+        clearBtn.classList.add('flex');
+      } else {
+        clearBtn.classList.add('hidden');
+        clearBtn.classList.remove('flex');
+      }
+      renderAll();
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('search-input');
+      input.value = '';
+      handleSearch('');
+    }
+
+    function setFilter(status) {
+      state.filterStatus = status;
+      ['all', 'remaining', 'checked'].forEach(s => {
+        const btn = document.getElementById('filter-' + s);
+        if (s === status) {
+          btn.className = 'py-1.5 text-[13px] font-semibold rounded-md bg-white dark:bg-ios-elevatedDark text-black dark:text-white shadow-xs transition';
+        } else {
+          btn.className = 'py-1.5 text-[13px] font-medium rounded-md text-ios-gray transition';
+        }
+      });
+      renderShoppingView();
+    }
+
+    function selectCategoryPill(cat) {
+      state.selectedCategory = cat;
+      renderCategoryPills();
+      renderShoppingView();
+    }
+
+    // =========================================================================
+    // 6. SHOPPING LIST ACTIONS
+    // =========================================================================
+    function toggleItemCheck(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.checked = !item.checked;
+      saveState();
+      renderAll();
+    }
+
+    function deleteItem(id) {
+      const item = state.items.find(i => i.id === id);
+      state.items = state.items.filter(i => i.id !== id);
+      saveState();
+      renderAll();
+      if (item) showToast(`Tog bort "${item.name}"`);
+    }
+
+    function uncheckAllItems() {
+      state.items.forEach(i => i.checked = false);
+      saveState();
+      renderAll();
+      showToast('Alla varor är avmarkerade');
+    }
+
+    function confirmClearChecked() {
+      const checkedCount = state.items.filter(i => i.checked).length;
+      if (checkedCount === 0) return;
+      openConfirmDialog(
+        'Rensa avbockade?',
+        `Vill du ta bort ${checkedCount} avbockade varor från listan?`,
+        () => {
+          state.items = state.items.filter(i => !i.checked);
+          saveState();
+          renderAll();
+          showToast(`Rensade ${checkedCount} avbockade varor`);
+        }
+      );
+    }
+
+    function confirmResetOriginal() {
+      openConfirmDialog(
+        'Återställ listan?',
+        'Alla egna ändringar ersätts med originallistan från dokumentet.',
+        () => {
+          const def = buildDefaultState();
+          state.categories = def.categories;
+          state.items = def.items;
+          state.meals = def.meals;
+          state.selectedCategory = 'ALL';
+          saveState();
+          renderAll();
+          showToast('Originallistan är återställd');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 7. ADD SHEET (NEW ITEM OR MEAL)
+    // =========================================================================
+    function openAddSheet() {
+      populateCategoryDropdown();
+      setAddMode(state.activeTab === 'meals' ? 'meal' : 'item');
+      const sheet = document.getElementById('add-sheet');
+      sheet.classList.remove('sheet-closed');
+    }
+
+    function closeAddSheet() {
+      document.getElementById('add-sheet').classList.add('sheet-closed');
+      document.getElementById('input-item-name').blur();
+      document.getElementById('input-meal-name').blur();
+    }
+
+    function setAddMode(mode) {
+      const isItem = mode === 'item';
+      document.getElementById('form-add-item').classList.toggle('hidden', !isItem);
+      document.getElementById('form-add-meal').classList.toggle('hidden', isItem);
+
+      document.getElementById('mode-btn-item').className = isItem
+        ? 'py-2 text-[14px] font-semibold rounded-[10px] bg-white dark:bg-ios-elevatedDark text-black dark:text-white shadow-xs transition'
+        : 'py-2 text-[14px] font-medium rounded-[10px] text-ios-gray transition';
+
+      document.getElementById('mode-btn-meal').className = !isItem
+        ? 'py-2 text-[14px] font-semibold rounded-[10px] bg-white dark:bg-ios-elevatedDark text-black dark:text-white shadow-xs transition'
+        : 'py-2 text-[14px] font-medium rounded-[10px] text-ios-gray transition';
+    }
+
+    function populateCategoryDropdown() {
+      const select = document.getElementById('select-item-cat');
+      select.innerHTML = '';
+      state.categories.forEach(cat => {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        select.appendChild(opt);
+      });
+      const newOpt = document.createElement('option');
+      newOpt.value = '__NEW__';
+      newOpt.textContent = '+ Ny kategori...';
+      select.appendChild(newOpt);
+
+      if (state.selectedCategory !== 'ALL' && state.categories.includes(state.selectedCategory)) {
+        select.value = state.selectedCategory;
+      }
+
+      select.onchange = () => {
+        const wrapper = document.getElementById('custom-cat-wrapper');
+        wrapper.classList.toggle('hidden', select.value !== '__NEW__');
+      };
+      document.getElementById('custom-cat-wrapper').classList.add('hidden');
+    }
+
+    function submitNewItem(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('input-item-name');
+      const selectCat = document.getElementById('select-item-cat');
+      const customCatInput = document.getElementById('input-custom-cat');
+
+      const name = nameInput.value.trim();
+      if (!name) return;
+
+      let category = selectCat.value;
+      if (category === '__NEW__') {
+        const customName = customCatInput.value.trim();
+        if (!customName) {
+          customCatInput.focus();
+          return;
+        }
+        category = customName;
+        if (!state.categories.includes(category)) {
+          state.categories.push(category);
+        }
+      }
+
+      state.items.unshift({
+        id: 'item_' + Date.now(),
+        name,
+        category,
+        checked: false
+      });
+
+      nameInput.value = '';
+      customCatInput.value = '';
+      saveState();
+      closeAddSheet();
+      if (state.activeTab !== 'shopping') switchTab('shopping');
+      else renderAll();
+      showToast(`La till "${name}"`);
+    }
+
+    function submitNewMeal(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('input-meal-name');
+      const groupSelect = document.getElementById('select-meal-group');
+      const ingInput = document.getElementById('input-meal-ingredients');
+
+      const name = nameInput.value.trim();
+      if (!name) return;
+
+      const rawIng = ingInput.value.trim();
+      const ingredients = rawIng
+        ? rawIng.split(/[\n,]+/).map(s => s.trim()).filter(Boolean)
+        : [];
+
+      state.meals.unshift({
+        id: 'meal_' + Date.now(),
+        name,
+        group: groupSelect.value,
+        ingredients
+      });
+
+      nameInput.value = '';
+      ingInput.value = '';
+      saveState();
+      closeAddSheet();
+      if (state.activeTab !== 'meals') switchTab('meals');
+      else renderAll();
+      showToast(`Sparade maträtten "${name}"`);
+    }
+
+    // =========================================================================
+    // 8. MEAL DETAILS SHEET & INGREDIENTS
+    // =========================================================================
+    function openMealSheet(mealId) {
+      state.selectedMealId = mealId;
+      renderMealSheet();
+      document.getElementById('meal-sheet').classList.remove('sheet-closed');
+    }
+
+    function closeMealSheet() {
+      document.getElementById('meal-sheet').classList.add('sheet-closed');
+      state.selectedMealId = null;
+    }
+
+    function renderMealSheet() {
+      const meal = state.meals.find(m => m.id === state.selectedMealId);
+      if (!meal) return;
+
+      document.getElementById('detail-meal-title').textContent = meal.name;
+      const isPlanned = meal.group === 'planned';
+      document.getElementById('detail-meal-move-btn').textContent = isPlanned
+        ? 'Veckans maträtter ⇄ Flytta till idébank'
+        : 'Idébank ⇄ Flytta till veckans rätter';
+
+      const listEl = document.getElementById('detail-ingredients-list');
+      const countEl = document.getElementById('detail-ing-count');
+      const sendAllBtn = document.getElementById('send-all-ing-btn');
+
+      countEl.textContent = `${meal.ingredients.length} st`;
+      sendAllBtn.classList.toggle('hidden', meal.ingredients.length === 0);
+
+      if (meal.ingredients.length === 0) {
+        listEl.innerHTML = `
+          <div class="p-4 text-center text-[14px] text-ios-gray">
+            Inga ingredienser tillagda ännu. Lägg till nedan!
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = meal.ingredients.map((ing, idx) => `
+        <div class="flex items-center justify-between px-4 min-h-[48px] gap-2">
+          <span class="text-[16px] text-black dark:text-white py-2">${escapeHtml(ing)}</span>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="addSingleIngredientToShopping('${escapeJs(ing)}')"
+              title="Lägg i inköpslistan"
+              class="min-w-[44px] h-[36px] px-2.5 rounded-lg bg-ios-blue/10 text-ios-blue text-[13px] font-semibold active:opacity-70">
+              + Lista
+            </button>
+            <button type="button" onclick="removeIngredientFromMeal(${idx})"
+              aria-label="Ta bort ingrediens"
+              class="w-[40px] h-[40px] flex items-center justify-center text-ios-gray hover:text-ios-red active:opacity-70">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleMealGroup() {
+      const meal = state.meals.find(m => m.id === state.selectedMealId);
+      if (!meal) return;
+      meal.group = meal.group === 'planned' ? 'ideas' : 'planned';
+      saveState();
+      renderMealSheet();
+      renderMealsView();
+      showToast(meal.group === 'planned' ? 'Flyttad till Veckans maträtter' : 'Flyttad till Idébank');
+    }
+
+    function addIngredientToCurrentMeal(e) {
+      e.preventDefault();
+      const meal = state.meals.find(m => m.id === state.selectedMealId);
+      const input = document.getElementById('new-ing-input');
+      const val = input.value.trim();
+      if (!meal || !val) return;
+
+      meal.ingredients.push(val);
+      input.value = '';
+      saveState();
+      renderMealSheet();
+      renderMealsView();
+    }
+
+    function removeIngredientFromMeal(index) {
+      const meal = state.meals.find(m => m.id === state.selectedMealId);
+      if (!meal) return;
+      meal.ingredients.splice(index, 1);
+      saveState();
+      renderMealSheet();
+      renderMealsView();
+    }
+
+    function guessCategoryForIngredient(name) {
+      const lower = name.toLowerCase();
+      if (/(mjölk|grädde|ost|smör|yoghurt|kvarg|crème|ägg|jäst)/.test(lower)) return 'Mejeri';
+      if (/(kött|färs|kyckling|skink|korv|bacon|fläsk|lax|kebab)/.test(lower)) return 'Kött/Chark';
+      if (/(lök|tomat|potatis|morot|morötter|paprika|äpple|citron|champinjon|frukt|vitlök)/.test(lower)) return 'Frukt och grönt';
+      if (/(bröd|kex|korvbröd|hamburgerbröd|knäcke)/.test(lower)) return 'Bröd';
+      if (/(fryst|glass|pommes|pytt|billys)/.test(lower)) return 'Fryst';
+      if (/(tandkräm|schampo|soppåsar)/.test(lower)) return 'Hälsa/Skönhet';
+      return 'Torrvaror';
+    }
+
+    function addSingleIngredientToShopping(ingName) {
+      const cat = guessCategoryForIngredient(ingName);
+      if (!state.categories.includes(cat)) state.categories.push(cat);
+      state.items.unshift({
+        id: 'item_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: ingName,
+        category: cat,
+        checked: false
+      });
+      saveState();
+      updateHeaderCounts();
+      showToast(`"${ingName}" tillagd i ${cat}`);
+    }
+
+    function sendMealIngredientsToShopping() {
+      const meal = state.meals.find(m => m.id === state.selectedMealId);
+      if (!meal || meal.ingredients.length === 0) return;
+
+      meal.ingredients.forEach((ing, idx) => {
+        const cat = guessCategoryForIngredient(ing);
+        if (!state.categories.includes(cat)) state.categories.push(cat);
+        state.items.unshift({
+          id: 'item_' + Date.now() + '_' + idx,
+          name: ing,
+          category: cat,
+          checked: false
+        });
+      });
+
+      saveState();
+      updateHeaderCounts();
+      closeMealSheet();
+      showToast(`${meal.ingredients.length} ingredienser från ${meal.name} tillagda!`);
+    }
+
+    function deleteCurrentMeal() {
+      const meal = state.meals.find(m => m.id === state.selectedMealId);
+      if (!meal) return;
+      openConfirmDialog(
+        'Ta bort maträtt?',
+        `Vill du ta bort "${meal.name}" från listan?`,
+        () => {
+          state.meals = state.meals.filter(m => m.id !== meal.id);
+          saveState();
+          closeMealSheet();
+          renderAll();
+          showToast(`Tog bort "${meal.name}"`);
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. ACTION SHEET HELPERS
+    // =========================================================================
+    function openActionSheet() {
+      document.getElementById('action-sheet').classList.remove('sheet-closed');
+    }
+    function closeActionSheet() {
+      document.getElementById('action-sheet').classList.add('sheet-closed');
+    }
+
+    // =========================================================================
+    // 10. RENDERING UI
+    // =========================================================================
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function updateHeaderCounts() {
+      const remaining = state.items.filter(i => !i.checked).length;
+      const checked = state.items.filter(i => i.checked).length;
+      const badge = document.getElementById('header-badge');
+
+      if (state.activeTab === 'shopping') {
+        badge.textContent = `${remaining} kvar · ${checked} klara`;
+      } else {
+        badge.textContent = `${state.meals.length} maträtter`;
+      }
+
+      const clearTopBtn = document.getElementById('clear-checked-top');
+      if (state.activeTab === 'shopping' && checked > 0) {
+        clearTopBtn.classList.remove('hidden');
+      } else {
+        clearTopBtn.classList.add('hidden');
+      }
+    }
+
+    function renderCategoryPills() {
+      const container = document.getElementById('category-pills');
+      const pills = ['ALL', ...state.categories];
+
+      container.innerHTML = pills.map(cat => {
+        const isAll = cat === 'ALL';
+        const active = state.selectedCategory === cat;
+        const count = isAll
+          ? state.items.filter(i => !i.checked).length
+          : state.items.filter(i => i.category === cat && !i.checked).length;
+
+        const label = isAll ? `Alla (${count})` : `${cat} (${count})`;
+        return `
+          <button onclick="selectCategoryPill('${escapeJs(cat)}')"
+            class="shrink-0 px-3 py-1.5 rounded-full text-[13px] font-medium transition ${
+              active
+                ? 'bg-ios-blue text-white shadow-xs'
+                : 'bg-white dark:bg-ios-cardDark text-black/80 dark:text-white/80 border border-ios-sep/70 dark:border-ios-sepDark'
+            }">
+            ${escapeHtml(label)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderShoppingView() {
+      const container = document.getElementById('view-shopping');
+
+      // Filter items
+      const filtered = state.items.filter(item => {
+        if (state.selectedCategory !== 'ALL' && item.category !== state.selectedCategory) return false;
+        if (state.filterStatus === 'remaining' && item.checked) return false;
+        if (state.filterStatus === 'checked' && !item.checked) return false;
+        if (state.searchQuery) {
+          const matchName = item.name.toLowerCase().includes(state.searchQuery);
+          const matchCat = item.category.toLowerCase().includes(state.searchQuery);
+          if (!matchName && !matchCat) return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-ios-cardDark rounded-2xl p-8 text-center mt-2">
+            <div class="w-12 h-12 rounded-full bg-ios-blue/10 text-ios-blue flex items-center justify-center mx-auto mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+              </svg>
+            </div>
+            <p class="text-[17px] font-semibold">Inga varor att visa</p>
+            <p class="text-[14px] text-ios-gray mt-1">Tryck på + längst ner för att lägga till nya varor eller ändra ditt filter.</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Group by category preserving order
+      const groups = [];
+      const allCats = [...new Set([...state.categories, ...filtered.map(i => i.category)])];
+
+      allCats.forEach(cat => {
+        const catItems = filtered.filter(i => i.category === cat);
+        if (catItems.length > 0) {
+          // Sort unchecked items first, checked items at bottom within category
+          catItems.sort((a, b) => Number(a.checked) - Number(b.checked));
+          groups.push({ category: cat, items: catItems });
+        }
+      });
+
+      container.innerHTML = groups.map(group => {
+        const remainingInCat = group.items.filter(i => !i.checked).length;
+        return `
+          <section>
+            <div class="flex items-center justify-between px-3 mb-1.5">
+              <h2 class="text-[13px] font-semibold uppercase tracking-wider text-ios-gray">${escapeHtml(group.category)}</h2>
+              <span class="text-[12px] font-medium text-ios-gray">${remainingInCat} / ${group.items.length}</span>
+            </div>
+            <div class="bg-white dark:bg-ios-cardDark rounded-2xl overflow-hidden divide-y divide-ios-sep/80 dark:divide-ios-sepDark/80 shadow-2xs">
+              ${group.items.map(item => `
+                <div class="flex items-center min-h-[50px] pr-2 transition active:bg-black/[0.03] dark:active:bg-white/[0.04]">
+                  <!-- Touch target 48x50px for checkbox + item label -->
+                  <button type="button" onclick="toggleItemCheck('${item.id}')"
+                    class="flex-1 flex items-center gap-3.5 pl-3.5 py-2.5 text-left min-h-[50px]">
+                    <span class="w-[24px] h-[24px] rounded-full flex items-center justify-center shrink-0 transition ${
+                      item.checked
+                        ? 'bg-ios-green text-white animate-pop'
+                        : 'border-[2px] border-ios-gray/50 dark:border-ios-gray/60'
+                    }">
+                      ${item.checked
+                        ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
+                        : ''}
+                    </span>
+                    <span class="text-[16px] leading-snug transition ${
+                      item.checked
+                        ? 'line-through text-ios-gray'
+                        : 'text-black dark:text-white'
+                    }">
+                      ${escapeHtml(item.name)}
+                    </span>
+                  </button>
+
+                  <!-- Touch target 44x44px for delete -->
+                  <button type="button" onclick="deleteItem('${item.id}')" aria-label="Ta bort vara"
+                    class="w-[44px] h-[44px] flex items-center justify-center rounded-xl text-ios-gray/70 hover:text-ios-red active:bg-ios-red/10 transition shrink-0">
+                    <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                    </svg>
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        `;
+      }).join('');
+    }
+
+    function renderMealsView() {
+      const container = document.getElementById('view-meals');
+
+      const filteredMeals = state.meals.filter(meal => {
+        if (!state.searchQuery) return true;
+        const inName = meal.name.toLowerCase().includes(state.searchQuery);
+        const inIng = meal.ingredients.some(ing => ing.toLowerCase().includes(state.searchQuery));
+        return inName || inIng;
+      });
+
+      const planned = filteredMeals.filter(m => m.group === 'planned');
+      const ideas = filteredMeals.filter(m => m.group !== 'planned');
+
+      const renderMealSection = (title, subtitle, list, accentColor) => {
+        if (list.length === 0) return '';
+        return `
+          <section>
+            <div class="px-3 mb-1.5 flex items-baseline justify-between">
+              <div>
+                <h2 class="text-[13px] font-semibold uppercase tracking-wider text-ios-gray">${title}</h2>
+                <p class="text-[12px] text-ios-gray/80">${subtitle}</p>
+              </div>
+              <span class="text-[13px] font-semibold ${accentColor}">${list.length} st</span>
+            </div>
+            <div class="bg-white dark:bg-ios-cardDark rounded-2xl overflow-hidden divide-y divide-ios-sep/80 dark:divide-ios-sepDark/80 shadow-2xs">
+              ${list.map(meal => {
+                const hasIng = meal.ingredients && meal.ingredients.length > 0;
+                return `
+                  <button type="button" onclick="openMealSheet('${meal.id}')"
+                    class="w-full flex items-center justify-between px-4 py-3 min-h-[54px] text-left active:bg-black/[0.04] dark:active:bg-white/[0.05] transition">
+                    <div class="pr-3">
+                      <p class="text-[16px] font-medium text-black dark:text-white leading-snug">${escapeHtml(meal.name)}</p>
+                      ${hasIng
+                        ? `<p class="text-[13px] text-ios-gray mt-0.5 line-clamp-1">${escapeHtml(meal.ingredients.join(', '))}</p>`
+                        : `<p class="text-[12px] text-ios-blue/80 mt-0.5">Tryck för att lägga till ingredienser</p>`
+                      }
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      ${hasIng
+                        ? `<span class="text-[12px] font-semibold px-2 py-0.5 rounded-full bg-ios-green/15 text-ios-green">${meal.ingredients.length} ingr.</span>`
+                        : ''}
+                      <svg class="w-4 h-4 text-ios-gray/60" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                      </svg>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+      };
+
+      if (planned.length === 0 && ideas.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white dark:bg-ios-cardDark rounded-2xl p-8 text-center">
+            <p class="text-[17px] font-semibold">Inga maträtter hittades</p>
+            <p class="text-[14px] text-ios-gray mt-1">Tryck på + längst ner för att lägga till en ny maträtt.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML =
+        renderMealSection('Veckans maträtter', 'Huvudlista från ditt dokument', planned, 'text-ios-blue') +
+        renderMealSection('Fler rätter & Idébank', 'Övriga rätter att välja bland', ideas, 'text-ios-orange');
+    }
+
+    function renderAll() {
+      updateHeaderCounts();
+      renderCategoryPills();
+      renderShoppingView();
+      renderMealsView();
+    }
+
+    // =========================================================================
+    // 11. BOOTSTRAP
+    // =========================================================================
+    initTheme();
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
